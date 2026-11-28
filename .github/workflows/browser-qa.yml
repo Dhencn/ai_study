@@ -30,6 +30,13 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8765/ >/dev/null
           node tests/browser.test.cjs
+      - name: Inspect public preview response headers
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p qa-results
+          curl --fail --silent --show-error --max-time 20 -D /tmp/headers -o /dev/null 'https://datacheck-7hj6.onrender.com/?qa=1'
+          grep -Ei '^(content-security-policy|x-content-type-options|referrer-policy|permissions-policy|x-frame-options|strict-transport-security):' /tmp/headers > qa-results/preview-headers.txt || true
       - name: Record QA outcome
         if: always()
         env:
@@ -41,6 +48,6 @@ jobs:
           printf '{"status":"%s","sha":"%s","run_id":"%s"}\n' "$QA_STATUS" "$QA_SHA" "$QA_RUN" > qa-results/latest.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add qa-results/latest.json
+          git add qa-results/
           git diff --cached --quiet || git commit -m "Record synthetic QA outcome"
           git push origin HEAD:main
