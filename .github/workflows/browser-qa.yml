@@ -2,9 +2,11 @@ name: DataCheck browser QA
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'qa-results/**'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: datacheck-qa
   cancel-in-progress: true
@@ -28,3 +30,17 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8765/ >/dev/null
           node tests/browser.test.cjs
+      - name: Record QA outcome
+        if: always()
+        env:
+          QA_STATUS: ${{ job.status }}
+          QA_SHA: ${{ github.sha }}
+          QA_RUN: ${{ github.run_id }}
+        run: |
+          mkdir -p qa-results
+          printf '{"status":"%s","sha":"%s","run_id":"%s"}\n' "$QA_STATUS" "$QA_SHA" "$QA_RUN" > qa-results/latest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add qa-results/latest.json
+          git diff --cached --quiet || git commit -m "Record synthetic QA outcome"
+          git push origin HEAD:main
