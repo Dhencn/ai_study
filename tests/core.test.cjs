@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+require('../public/core.js');
+const {parse,compare,csv}=globalThis.DataCheck;
+const a=parse('id,price\n1,10\n2,20\n3,30\n5,50\n5,51\n,1');
+const b=parse('id,price\n1,10\n2,21\n4,40\n5,50\n,1');
+const actual=Object.fromEntries(compare(a,b,0,0,[[1,1]],true).map(x=>[x.key,x.status]));
+assert.deepEqual(actual,{'1':'일치','2':'불일치','3':'누락','4':'추가','5':'중복 키','':'빈 키'});
+assert.deepEqual(parse('id,name\r\n1,"a,b"\r\n2,"x""y"').rows,[['1','a,b'],['2','x"y']]);
+assert.deepEqual(parse('id\tprice\n1\t2').rows,[['1','2']]);
+assert.throws(()=>parse('id,id\n1,2'));
+assert.throws(()=>parse('id,price\n1'));
+assert.throws(()=>parse('id,price\n1,"2'));
+assert.ok(csv([['=1+1']]).includes("'=1+1"));
+console.log('DataCheck core checks: PASS (7 assertions)');
