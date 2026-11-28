@@ -1,0 +1,3 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({viewport:{width:390,height:844}});await page.goto('http://127.0.0.1:8765/?qa=1');await page.click('#sample');await page.click('#prepare');await page.click('#run');await page.waitForSelector('#results:not([hidden])');for(const status of ['불일치','누락','추가','중복 키'])assert.ok((await page.locator('#body').innerText()).includes(status));const download=page.waitForEvent('download');await page.click('#download');assert.equal((await download).suggestedFilename(),'datacheck-result.csv');console.log('Browser QA PASS');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
