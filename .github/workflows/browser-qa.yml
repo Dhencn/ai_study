@@ -20,4 +20,11 @@ jobs:
       - name: Test local UI
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory public &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8765/ >/dev/null
           node tests/browser.test.cjs
