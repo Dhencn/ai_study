@@ -37,6 +37,15 @@ jobs:
           mkdir -p qa-results
           curl --fail --silent --show-error --max-time 20 -D /tmp/headers -o /dev/null 'https://datacheck-7hj6.onrender.com/?qa=1'
           grep -Ei '^(content-security-policy|x-content-type-options|referrer-policy|permissions-policy|x-frame-options|strict-transport-security):' /tmp/headers > qa-results/preview-headers.txt || true
+      - name: Verify deployed preview matches tested source
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p qa-results
+          if curl --fail --silent --show-error --max-time 20 'https://datacheck-7hj6.onrender.com/?qa=1' -o /tmp/preview.html; then
+            if cmp -s public/index.html /tmp/preview.html; then result=match; else result=mismatch; fi
+          else result=unreachable; fi
+          printf '{"sha":"%s","index_status":"%s"}\n' "$GITHUB_SHA" "$result" > qa-results/preview-version.json
       - name: Record QA outcome
         if: always()
         env:
