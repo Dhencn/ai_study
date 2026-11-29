@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://datacheck-7hj6.onrender.com/sitemap.xml
