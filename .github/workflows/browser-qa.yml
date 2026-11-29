@@ -46,6 +46,30 @@ jobs:
             if cmp -s public/index.html /tmp/preview.html; then result=match; else result=mismatch; fi
           else result=unreachable; fi
           printf '{"sha":"%s","index_status":"%s"}\n' "$GITHUB_SHA" "$result" > qa-results/preview-version.json
+      - name: Verify live customer entry path
+        if: always()
+        run: |
+          mkdir -p qa-results
+          python3 - <<'PY'
+          import json, urllib.request, urllib.error
+          from pathlib import Path
+          guide = 'https://datacheck-7hj6.onrender.com/settlement-check-guide.html'
+          target = 'https://leafy-gelato-1d6248.netlify.app/'
+          result = {'guide': {}, 'destination': {}}
+          for key, url in [('guide', guide), ('destination', target)]:
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'DataCheckSyntheticQA/1.0'})
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      body = response.read()
+                      result[key] = {'status': response.status, 'final_url': response.url, 'robots_header': response.headers.get('X-Robots-Tag', '')}
+                      if key == 'guide':
+                          html = body.decode('utf-8', errors='replace')
+                          result[key].update({'matches_source': body == Path('public/settlement-check-guide.html').read_bytes(), 'index_meta': 'content="index,follow"' in html, 'self_canonical': ('rel="canonical" href="' + guide + '"') in html, 'tracked_destination': target + '?utm_source=settlement_guide&amp;utm_medium=organic_content' in html})
+              except Exception as e:
+                  result[key] = {'error': str(e)[:240]}
+          Path('qa-results/public-growth.json').write_text(json.dumps(result, ensure_ascii=False) + '\n')
+          print(json.dumps(result, ensure_ascii=False))
+          PY
       - name: Record QA outcome
         if: always()
         env:
