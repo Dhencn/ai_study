@@ -1,0 +1,74 @@
+name: Publish search discovery notification
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 0 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/indexnow.yml'
+      - 'public/settlement-check-guide.html'
+permissions:
+  contents: write
+concurrency:
+  group: datacheck-indexnow
+  cancel-in-progress: false
+jobs:
+  notify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Submit verified changed guide once
+        run: |
+          mkdir -p qa-results
+          python3 - <<'PY'
+          import hashlib, json, urllib.request, urllib.error
+          from pathlib import Path
+          host = 'datacheck-7hj6.onrender.com'
+          key = 'e0b74c8f62a34d1b9e5c03f786a214db'
+          url = 'https://' + host + '/settlement-check-guide.html'
+          key_url = 'https://' + host + '/' + key + '.txt'
+          source = Path('public/settlement-check-guide.html').read_bytes()
+          digest = hashlib.sha256(source).hexdigest()
+          receipt = Path('qa-results/indexnow.json')
+          previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+          if previous.get('sha256') == digest and previous.get('status') in (200, 202):
+              print('Already notified for this version')
+              raise SystemExit(0)
+          try:
+              with urllib.request.urlopen(key_url, timeout=15) as resp:
+                  if resp.read().decode().strip() != key:
+                      raise ValueError('Key not deployed')
+              with urllib.request.urlopen(url, timeout=15) as resp:
+                  if resp.read() != source or 'noindex' in resp.headers.get('X-Robots-Tag','').lower() or b'content="index,follow"' not in source:
+                      raise ValueError('Live guide does not match indexable source')
+          except Exception as exc:
+              print('Not submitted: ' + str(exc))
+              raise SystemExit(0)
+          payload = json.dumps({'host':host,'key':key,'keyLocation':key_url,'urlList':[url]}).encode()
+          req = urllib.request.Request('https://api.indexnow.org/indexnow',data=payload,headers={'Content-Type':'application/json; charset=utf-8'},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=20) as resp:
+                  status = resp.status
+          except urllib.error.HTTPError as exc:
+              status = exc.code
+          except Exception as exc:
+              print('Submission unavailable: ' + str(exc))
+              raise SystemExit(0)
+          receipt.write_text(json.dumps({'url':url,'sha256':digest,'status':status})+'\n')
+          print('IndexNow HTTP ' + str(status))
+          PY
+      - name: Persist submission receipt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if test -f qa-results/indexnow.json; then
+            git add qa-results/indexnow.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Record search discovery receipt"
+              git push origin HEAD:main
+            fi
+          fi
