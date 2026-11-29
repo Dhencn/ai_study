@@ -1,4 +1,5 @@
 name: Publish search discovery notification
+# Live ownership key deployed; trigger first verified submission.
 on:
   workflow_dispatch:
   schedule:
