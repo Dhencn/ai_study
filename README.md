@@ -35,6 +35,8 @@ S004,5000
 
 [쇼핑몰 정산 누락·금액 차이 확인 가이드](https://datacheck-7hj6.onrender.com/settlement-check-guide.html)
 
+[사용 후기·개선 요청 (공개 게시판, 민감정보 금지)](https://github.com/Dhencn/ai_study/issues/1)
+
 ## 개발 및 검증
 
 개인 사업 실험용 공개 소스입니다. Render는 별도 검증 환경이며 정식 서비스와 구분합니다. 실제 고객 파일이나 비밀정보를 커밋하지 않습니다.
